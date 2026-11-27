@@ -1,0 +1,95 @@
+﻿@page "/counter"
+@rendermode InteractiveServer
+
+<PageTitle>Temperature Simulator</PageTitle>
+
+<h1>Temperature Simulator</h1>
+
+<p>
+    Adjust the temperature to explore different
+    weather classifications.
+</p>
+
+<div class="weather-card simulator-card">
+
+    <div class="feature-icon">🌡️</div>
+
+    <div class="temperature-display">
+        @temperature °C
+    </div>
+
+    <h4>@((temperature * 1.8 + 32).ToString("F1")) °F</h4>
+
+    <h3>@GetSummary(temperature)</h3>
+
+    <input type="range"
+           min="-20"
+           max="55"
+           class="form-range mt-4"
+           @bind="temperature"
+           @bind:event="oninput" />
+
+    <div class="simulator-buttons">
+
+        <button class="btn btn-outline-primary"
+                @onclick="Decrease">
+            − Decrease
+        </button>
+
+        <button class="btn btn-danger"
+                @onclick="Reset">
+            Reset
+        </button>
+
+        <button class="btn btn-primary"
+                @onclick="Increase">
+            + Increase
+        </button>
+
+    </div>
+</div>
+
+@code {
+    private int temperature = 25;
+
+    private void Increase()
+    {
+        if (temperature < 55)
+            temperature++;
+    }
+
+    private void Decrease()
+    {
+        if (temperature > -20)
+            temperature--;
+    }
+
+    private void Reset()
+    {
+        temperature = 25;
+    }
+
+    private string GetSummary(int temp)
+    {
+        if (temp < 0)
+            return "Freezing";
+        else if (temp < 5)
+            return "Bracing";
+        else if (temp < 10)
+            return "Chilly";
+        else if (temp < 20)
+            return "Cool";
+        else if (temp < 25)
+            return "Mild";
+        else if (temp < 30)
+            return "Warm";
+        else if (temp < 35)
+            return "Balmy";
+        else if (temp < 40)
+            return "Hot";
+        else if (temp < 45)
+            return "Sweltering";
+        else
+            return "Scorching";
+    }
+}

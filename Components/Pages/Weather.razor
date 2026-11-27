@@ -1,0 +1,281 @@
+﻿@page "/weather"
+@rendermode InteractiveServer
+
+@using System.Text.Json
+@inject HttpClient Http
+
+<PageTitle>Live Weather</PageTitle>
+
+<h1>Live Weather</h1>
+
+<p>Search for a city to explore actual weather conditions.</p>
+
+<div class="weather-search">
+
+    <input class="form-control"
+           placeholder="Enter city name..."
+           @bind="city"
+           @bind:event="oninput" />
+
+    <button class="btn btn-primary"
+            @onclick="GetWeather"
+            disabled="@isLoading">
+        Search
+    </button>
+
+</div>
+
+@if (isLoading)
+{
+    <p class="mt-3">Loading weather data...</p>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger mt-3">
+        @error
+    </div>
+}
+else if (weatherLoaded)
+{
+    <div class="weather-hero mt-4">
+
+        <h2>📍 @location</h2>
+
+        <div class="live-temperature">
+            @temperature.ToString("F1") °C
+        </div>
+
+        <h3>@condition</h3>
+
+        <p>
+            Last updated: @updatedTime
+        </p>
+
+    </div>
+
+    <div class="weather-grid mt-4">
+
+        <div class="weather-card">
+            <div class="feature-icon">💧</div>
+            <h4>Humidity</h4>
+            <h2>@humidity %</h2>
+        </div>
+
+        <div class="weather-card">
+            <div class="feature-icon">💨</div>
+            <h4>Wind Speed</h4>
+            <h2>@windSpeed km/h</h2>
+        </div>
+
+        <div class="weather-card">
+            <div class="feature-icon">🌡️</div>
+            <h4>Fahrenheit</h4>
+            <h2>@((temperature * 1.8 + 32).ToString("F1")) °F</h2>
+        </div>
+
+    </div>
+
+    <h2 class="section-heading">Five-Day Forecast</h2>
+
+    <div class="weather-card table-responsive">
+
+        <table class="table forecast-table">
+
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Min. Temp</th>
+                    <th>Max. Temp</th>
+                    <th>Condition</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var day in forecasts)
+                {
+                    <tr>
+                        <td>@day.Date</td>
+                        <td>@day.MinTemp °C</td>
+                        <td>@day.MaxTemp °C</td>
+                        <td>@day.Summary</td>
+                    </tr>
+                }
+            </tbody>
+
+        </table>
+
+    </div>
+}
+
+@code {
+    private string city = "Greater Noida";
+    private string location = "";
+    private string condition = "";
+    private string error = "";
+    private string updatedTime = "";
+
+    private double temperature;
+    private double humidity;
+    private double windSpeed;
+
+    private bool isLoading;
+    private bool weatherLoaded;
+
+    private List<WeatherForecast> forecasts = new();
+
+    private async Task GetWeather()
+    {
+        error = "";
+        weatherLoaded = false;
+
+        if (string.IsNullOrWhiteSpace(city))
+        {
+            error = "Please enter a city name.";
+            return;
+        }
+
+        isLoading = true;
+
+        try
+        {
+            // Step 1: Find city coordinates
+
+            string geoUrl =
+                "https://geocoding-api.open-meteo.com/v1/search"
+                + $"?name={Uri.EscapeDataString(city.Trim())}"
+                + "&count=1&language=en&format=json";
+
+            string geoJson =
+                await Http.GetStringAsync(geoUrl);
+
+            using var geoDoc = JsonDocument.Parse(geoJson);
+
+            if (!geoDoc.RootElement.TryGetProperty(
+                "results", out var results)
+                || results.GetArrayLength() == 0)
+            {
+                error = "City not found. Try another city.";
+                return;
+            }
+
+            var place = results[0];
+
+            double latitude =
+                place.GetProperty("latitude").GetDouble();
+
+            double longitude =
+                place.GetProperty("longitude").GetDouble();
+
+            location =
+                place.GetProperty("name").GetString() ?? city;
+
+            if (place.TryGetProperty("country", out var country))
+            {
+                location += ", " + country.GetString();
+            }
+
+            // Step 2: Retrieve weather information
+
+            string weatherUrl = FormattableString.Invariant(
+                $"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}")
+                + "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code"
+                + "&daily=temperature_2m_max,temperature_2m_min,weather_code"
+                + "&timezone=auto&forecast_days=5";
+
+            string weatherJson =
+                await Http.GetStringAsync(weatherUrl);
+
+            using var weatherDoc =
+                JsonDocument.Parse(weatherJson);
+
+            var current =
+                weatherDoc.RootElement.GetProperty("current");
+
+            temperature =
+                current.GetProperty("temperature_2m").GetDouble();
+
+            humidity =
+                current.GetProperty("relative_humidity_2m").GetDouble();
+
+            windSpeed =
+                current.GetProperty("wind_speed_10m").GetDouble();
+
+            int weatherCode =
+                current.GetProperty("weather_code").GetInt32();
+
+            condition = GetCondition(weatherCode);
+
+            updatedTime =
+                current.GetProperty("time").GetString() ?? "";
+
+            // Step 3: Retrieve five-day forecast
+
+            var daily =
+                weatherDoc.RootElement.GetProperty("daily");
+
+            var dates = daily.GetProperty("time");
+
+            var minTemps =
+                daily.GetProperty("temperature_2m_min");
+
+            var maxTemps =
+                daily.GetProperty("temperature_2m_max");
+
+            var codes =
+                daily.GetProperty("weather_code");
+
+            forecasts.Clear();
+
+            for (int i = 0; i < dates.GetArrayLength(); i++)
+            {
+                forecasts.Add(new WeatherForecast
+                {
+                    Date = dates[i].GetString() ?? "",
+                    MinTemp = minTemps[i].GetDouble(),
+                    MaxTemp = maxTemps[i].GetDouble(),
+                    Summary = GetCondition(codes[i].GetInt32())
+                });
+            }
+
+            weatherLoaded = true;
+        }
+        catch (Exception)
+        {
+            error = "Unable to retrieve weather data. "
+                  + "Check your internet connection and try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetCondition(int code)
+    {
+        return code switch
+        {
+            0 => "Clear Sky",
+            1 => "Mainly Clear",
+            2 => "Partly Cloudy",
+            3 => "Overcast",
+            45 or 48 => "Foggy",
+            51 or 53 or 55 => "Drizzle",
+            56 or 57 => "Freezing Drizzle",
+            61 or 63 or 65 => "Rainy",
+            66 or 67 => "Freezing Rain",
+            71 or 73 or 75 or 77 => "Snowy",
+            80 or 81 or 82 => "Rain Showers",
+            85 or 86 => "Snow Showers",
+            95 or 96 or 99 => "Thunderstorm",
+            _ => "Unknown"
+        };
+    }
+
+    private class WeatherForecast
+    {
+        public string Date { get; set; } = "";
+        public double MinTemp { get; set; }
+        public double MaxTemp { get; set; }
+        public string Summary { get; set; } = "";
+    }
+}

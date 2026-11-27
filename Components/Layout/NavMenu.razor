@@ -1,0 +1,59 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+
+    <div class="container-fluid">
+
+        <a class="navbar-brand" href="">
+            ☁ WeatherSphere
+        </a>
+
+    </div>
+
+</div>
+
+<input type="checkbox"
+       title="Navigation menu"
+       class="navbar-toggler" />
+
+<div class="nav-scrollable"
+     onclick="document.querySelector('.navbar-toggler').click()">
+
+    <nav class="flex-column">
+
+        <div class="nav-item px-3">
+
+            <NavLink class="nav-link"
+                     href=""
+                     Match="NavLinkMatch.All">
+
+                <span class="nav-symbol">🏠</span>
+                Dashboard
+
+            </NavLink>
+
+        </div>
+
+        <div class="nav-item px-3">
+
+            <NavLink class="nav-link" href="counter">
+
+                <span class="nav-symbol">🌡️</span>
+                Simulator
+
+            </NavLink>
+
+        </div>
+
+        <div class="nav-item px-3">
+
+            <NavLink class="nav-link" href="weather">
+
+                <span class="nav-symbol">🌤️</span>
+                Live Weather
+
+            </NavLink>
+
+        </div>
+
+    </nav>
+
+</div>
